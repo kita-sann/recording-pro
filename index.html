@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recording Pro - 1on1・面談の記録と振り返りをAIが自動化</title>
-  <meta name="description" content="面談を録画するだけで議事録・改善提案・振り返りレポートが自動生成。Google Driveに自動保存。Chrome拡張機能。">
+  <title>Recording Pro - 1on1後の議事録作成を、録画だけで30秒に</title>
+  <meta name="description" content="Chrome拡張で面談を録画すると、議事録・改善提案・振り返りメモをAIが自動生成。Google Driveへの保存までまとめて完了。カード登録不要。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
@@ -225,21 +225,6 @@
       transform: translateY(-2px);
     }
 
-    /* Stats */
-    .stats {
-      position: relative; z-index: 1;
-      display: flex; justify-content: center; gap: 4rem;
-      padding: 2rem 2rem 1rem;
-      margin-bottom: 2rem;
-    }
-    .stat { text-align: center; }
-    .stat-number {
-      font-size: 2rem; font-weight: 800; color: #fff;
-      background: linear-gradient(135deg, #6366f1, #a855f7);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .stat-label { font-size: 0.85rem; color: #666; font-weight: 500; margin-top: 0.2rem; }
-
     /* Screenshots */
     .screenshots-section {
       position: relative; z-index: 1;
@@ -436,71 +421,6 @@
       margin-left: 27px;
     }
 
-    /* Social Proof */
-    .sp-section {
-      position: relative; z-index: 1;
-      padding: 6rem 2rem;
-      max-width: 1100px;
-      margin: 0 auto;
-    }
-    .sp-stats {
-      display: flex;
-      justify-content: center;
-      gap: 4rem;
-      margin-bottom: 3.5rem;
-    }
-    .sp-stat { text-align: center; }
-    .sp-stat-number {
-      font-size: 2.5rem;
-      font-weight: 900;
-      background: linear-gradient(135deg, #6366f1, #a855f7);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    .sp-stat-label { font-size: 0.85rem; color: #666; font-weight: 500; margin-top: 0.2rem; }
-    .sp-testimonial-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.5rem;
-    }
-    .sp-testimonial-card {
-      background: rgba(255,255,255,0.02);
-      border: 1px solid rgba(255,255,255,0.05);
-      border-radius: 20px;
-      padding: 2rem;
-      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .sp-testimonial-card:hover {
-      background: rgba(255,255,255,0.04);
-      border-color: rgba(99, 102, 241, 0.15);
-      transform: translateY(-4px);
-    }
-    .sp-testimonial-text {
-      color: #ccc;
-      font-size: 0.95rem;
-      line-height: 1.7;
-      font-style: italic;
-      margin-bottom: 1.5rem;
-    }
-    .sp-testimonial-author {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .sp-testimonial-avatar {
-      width: 40px; height: 40px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #6366f1, #a855f7);
-      display: flex; align-items: center; justify-content: center;
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.9rem;
-      flex-shrink: 0;
-    }
-    .sp-testimonial-name { color: #fff; font-weight: 600; font-size: 0.9rem; }
-    .sp-testimonial-role { color: #666; font-size: 0.82rem; }
-
     /* Features */
     .features {
       position: relative; z-index: 1;
@@ -644,7 +564,7 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 1.2rem;
-      align-items: start;
+      align-items: stretch;
     }
     .pricing-card {
       background: rgba(255,255,255,0.02);
@@ -653,6 +573,8 @@
       padding: 2.5rem 2rem;
       position: relative;
       transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
     }
     .pricing-card:hover {
       transform: translateY(-4px);
@@ -688,7 +610,7 @@
     .pricing-price span { font-size: 1rem; color: #666; font-weight: 500; }
     .pricing-desc { color: #666; margin-bottom: 2rem; font-size: 0.9rem; }
     .pricing-divider { height: 1px; background: rgba(255,255,255,0.06); margin-bottom: 2rem; }
-    .pricing-features { list-style: none; margin-bottom: 2.5rem; }
+    .pricing-features { list-style: none; margin-bottom: 2.5rem; flex: 1; }
     .pricing-features li {
       padding: 0.5rem 0;
       color: #aaa;
@@ -799,9 +721,10 @@
     footer a { color: #666; margin: 0 1rem; font-weight: 500; }
     footer a:hover { color: #aaa; }
 
-    /* Responsive: 1024px — pricing 4→2 columns */
+    /* Responsive: 1024px — pricing & security 4→2 columns */
     @media (max-width: 1024px) {
       .pricing-grid { grid-template-columns: repeat(2, 1fr); }
+      #security .feature-grid { grid-template-columns: repeat(2, 1fr) !important; }
     }
 
     /* Responsive: 768px */
@@ -809,15 +732,12 @@
       .hero h1 { font-size: 2.2rem; }
       .hero p { font-size: 1.05rem; }
       .nav-links { display: none; }
-      .feature-grid { grid-template-columns: 1fr; }
+      .feature-grid { grid-template-columns: 1fr !important; }
       .pricing-grid { grid-template-columns: 1fr; }
       .pricing-card.featured { transform: none; }
       .pricing-card.featured:hover { transform: translateY(-4px); }
-      .stats { gap: 2rem; flex-wrap: wrap; }
       .step { gap: 1.2rem; }
       .ba-grid { grid-template-columns: 1fr; }
-      .sp-testimonial-grid { grid-template-columns: 1fr; }
-      .sp-stats { flex-wrap: wrap; gap: 2rem; }
     }
 
     /* Responsive: 480px */
@@ -827,7 +747,6 @@
       .hero p { font-size: 0.95rem; }
       .hero-buttons { flex-direction: column; align-items: center; }
       .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
-      .stats { flex-direction: column; gap: 1.2rem; }
       .section-title { font-size: 1.8rem; }
       .ba-section, .sp-section, .features, .how-it-works, .comparison-section, .pricing, .faq, .cta { padding: 4rem 1.2rem; }
       .ba-savings-number { font-size: 2rem; }
@@ -855,25 +774,27 @@
       <a href="#how">使い方</a>
       <a href="#pricing">料金</a>
       <a href="#faq">FAQ</a>
-      <a href="https://chromewebstore.google.com/detail/recording-pro/pbdhlplocefcgcngpmlnjnhfmapioaop" class="nav-cta" target="_blank">無料で試す</a>
+      <a href="https://chromewebstore.google.com/detail/recording-pro/pbdhlplocefcgcngpmlnjnhfmapioaop" class="nav-cta" target="_blank">Chrome拡張を無料で追加</a>
     </div>
   </nav>
 
   <!-- Hero -->
   <section class="hero">
     <div class="hero-badge fade-up"><span class="pulse"></span> Chrome Web Store で公開中</div>
-    <h1 class="fade-up fade-up-delay-1">1on1・面談の記録と振り返りを、<br><span class="gradient-text">AIが自動化</span></h1>
-    <p class="fade-up fade-up-delay-2">面談を録画するだけで、議事録・改善提案・振り返りレポートが自動生成。<br>記録と分析にかけていた時間をゼロに。</p>
+    <h1 class="fade-up fade-up-delay-1">1on1後の議事録作成を、<br><span class="gradient-text">録画だけで30秒に</span></h1>
+    <p class="fade-up fade-up-delay-2">Chrome拡張で面談を録画すると、議事録・改善提案・振り返りメモをAIが自動生成。<br>Google Driveへの保存までまとめて完了します。</p>
     <div class="hero-buttons fade-up fade-up-delay-3">
       <a href="https://chromewebstore.google.com/detail/recording-pro/pbdhlplocefcgcngpmlnjnhfmapioaop" class="btn-primary" target="_blank">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="10,8 16,12 10,16" fill="currentColor"/></svg>
-        無料で1on1の議事録化を試す
+        Chrome拡張を無料で追加
       </a>
       <a href="#before-after" class="btn-secondary">導入効果を見る</a>
     </div>
     <div class="hero-trust fade-up fade-up-delay-3">
       <span>&#10003; カード登録不要</span>
       <span>&#10003; 25分まで無料</span>
+      <span>&#10003; 録画データはブラウザ内で処理</span>
+      <span>&#10003; Google Driveは drive.file 権限のみ</span>
       <span>&#10003; 次回の1on1からすぐ使える</span>
     </div>
     <div class="hero-image fade-up fade-up-delay-4">
@@ -884,46 +805,6 @@
       </div>
     </div>
   </section>
-
-  <!-- Stats -->
-  <div class="stats fade-up">
-    <div class="stat">
-      <div class="stat-number">25分</div>
-      <div class="stat-label">無料で録画OK</div>
-    </div>
-    <div class="stat">
-      <div class="stat-number">AI</div>
-      <div class="stat-label">議事録を自動生成</div>
-    </div>
-    <div class="stat">
-      <div class="stat-number">60分</div>
-      <div class="stat-label">Pro最大録画時間</div>
-    </div>
-    <div class="stat">
-      <div class="stat-number">Drive</div>
-      <div class="stat-label">自動バックアップ</div>
-    </div>
-  </div>
-
-  <!-- Screenshots -->
-  <section class="screenshots-section">
-    <div class="screenshots-track">
-      <div class="screenshot-item fade-up fade-up-delay-1"><img src="screenshot/canva2/1.png" alt="メイン画面"></div>
-      <div class="screenshot-item fade-up fade-up-delay-2"><img src="screenshot/canva2/2.png" alt="録画中"></div>
-      <div class="screenshot-item fade-up fade-up-delay-3"><img src="screenshot/canva2/3.png" alt="保存確認"></div>
-      <div class="screenshot-item fade-up fade-up-delay-4"><img src="screenshot/canva2/4.png" alt="AI分析オプション"></div>
-      <div class="screenshot-item fade-up fade-up-delay-5"><img src="screenshot/canva2/5.png" alt="設定画面"></div>
-    </div>
-    <div class="screenshots-nav">
-      <button class="active" data-index="0"></button>
-      <button data-index="1"></button>
-      <button data-index="2"></button>
-      <button data-index="3"></button>
-      <button data-index="4"></button>
-    </div>
-  </section>
-
-  <div class="divider"></div>
 
   <!-- Before / After -->
   <section class="ba-section" id="before-after">
@@ -958,8 +839,28 @@
     <div class="section-cta fade-up">
       <a href="https://chromewebstore.google.com/detail/recording-pro/pbdhlplocefcgcngpmlnjnhfmapioaop" class="btn-primary" target="_blank">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="10,8 16,12 10,16" fill="currentColor"/></svg>
-        無料で録画を試す
+        Chrome拡張を無料で追加
       </a>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- Screenshots -->
+  <section class="screenshots-section">
+    <div class="screenshots-track">
+      <div class="screenshot-item fade-up fade-up-delay-1"><img src="screenshot/canva2/1.png" alt="メイン画面"></div>
+      <div class="screenshot-item fade-up fade-up-delay-2"><img src="screenshot/canva2/2.png" alt="録画中"></div>
+      <div class="screenshot-item fade-up fade-up-delay-3"><img src="screenshot/canva2/3.png" alt="保存確認"></div>
+      <div class="screenshot-item fade-up fade-up-delay-4"><img src="screenshot/canva2/4.png" alt="AI分析オプション"></div>
+      <div class="screenshot-item fade-up fade-up-delay-5"><img src="screenshot/canva2/5.png" alt="設定画面"></div>
+    </div>
+    <div class="screenshots-nav">
+      <button class="active" data-index="0"></button>
+      <button data-index="1"></button>
+      <button data-index="2"></button>
+      <button data-index="3"></button>
+      <button data-index="4"></button>
     </div>
   </section>
 
@@ -999,58 +900,39 @@
 
   <div class="divider"></div>
 
-  <!-- Social Proof -->
-  <!-- PLACEHOLDER: このセクションの数値・テスティモニアルは実データに差し替えてから公開してください -->
-  <section class="sp-section" id="social-proof">
-    <div style="text-align:center"><span class="section-tag fade-up">Voice</span></div>
-    <h2 class="section-title fade-up">利用者の声</h2>
-    <p class="section-subtitle fade-up"></p>
-    <!-- PLACEHOLDER: 実際のCWS統計に差し替え -->
-    <div class="sp-stats fade-up">
-      <div class="sp-stat">
-        <div class="sp-stat-number">150+</div>
-        <div class="sp-stat-label">導入企業数</div>
-      </div>
-      <div class="sp-stat">
-        <div class="sp-stat-number">5,000+</div>
-        <div class="sp-stat-label">録画回数</div>
-      </div>
-      <div class="sp-stat">
-        <div class="sp-stat-number">98%</div>
-        <div class="sp-stat-label">継続利用率</div>
-      </div>
-    </div>
-    <!-- PLACEHOLDER: 実ユーザーの許諾済みコメントに差し替え -->
-    <div class="sp-testimonial-grid">
-      <div class="sp-testimonial-card fade-up fade-up-delay-1">
-        <p class="sp-testimonial-text">「1on1の議事録作成が完全に不要になりました。面談に集中できるようになったのが一番の変化です。」</p>
-        <div class="sp-testimonial-author">
-          <div class="sp-testimonial-avatar">田</div>
-          <div>
-            <div class="sp-testimonial-name">田中 健太</div>
-            <div class="sp-testimonial-role">ITベンチャー / エンジニアリングマネージャー</div>
-          </div>
+  <!-- Security & Data Handling -->
+  <section class="features" id="security">
+    <div style="text-align:center"><span class="section-tag fade-up">Security</span></div>
+    <h2 class="section-title fade-up">安心して導入できる理由</h2>
+    <p class="section-subtitle fade-up">Chrome拡張 × 録画 × AI × Drive連携でも、データの取り扱いは透明です</p>
+    <div class="feature-grid" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="feature-card fade-up fade-up-delay-1">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </div>
+        <h3>ブラウザ内で処理</h3>
+        <p>録画データは全てお使いのブラウザ内で処理。当社サーバーに録画が保存されることはありません。</p>
       </div>
-      <div class="sp-testimonial-card fade-up fade-up-delay-2">
-        <p class="sp-testimonial-text">「面談のたびにAIが改善提案を出してくれるので、マネジメントの質が明らかに上がりました。」</p>
-        <div class="sp-testimonial-author">
-          <div class="sp-testimonial-avatar">佐</div>
-          <div>
-            <div class="sp-testimonial-name">佐藤 美咲</div>
-            <div class="sp-testimonial-role">人材会社 / 人事部長</div>
-          </div>
+      <div class="feature-card fade-up fade-up-delay-2">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
+        <h3>drive.file 権限のみ</h3>
+        <p>Google Driveへのアクセスは、Recording Proが作成したファイルのみ。既存ファイルの読み取りは行いません。</p>
       </div>
-      <div class="sp-testimonial-card fade-up fade-up-delay-3">
-        <p class="sp-testimonial-text">「Google Driveとの連携が神。録画が自動で担当者フォルダに入るので、管理コストがゼロです。」</p>
-        <div class="sp-testimonial-author">
-          <div class="sp-testimonial-avatar">山</div>
-          <div>
-            <div class="sp-testimonial-name">山本 大輔</div>
-            <div class="sp-testimonial-role">SaaS企業 / CS責任者</div>
-          </div>
+      <div class="feature-card fade-up fade-up-delay-3">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
         </div>
+        <h3>カード登録不要</h3>
+        <p>無料プランはカード登録なしで即利用可能。Chrome Web Storeからインストールするだけ。</p>
+      </div>
+      <div class="feature-card fade-up fade-up-delay-4">
+        <div class="feature-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+        <h3>Chrome Web Store公開</h3>
+        <p>Googleの審査を通過し、Chrome Web Storeで公開中。安心してインストールできます。</p>
       </div>
     </div>
   </section>
@@ -1113,8 +995,8 @@
   <!-- Competitor Comparison -->
   <section class="comparison-section" id="comparison">
     <div style="text-align:center"><span class="section-tag fade-up">Comparison</span></div>
-    <h2 class="section-title fade-up">他ツールとの比較</h2>
-    <p class="section-subtitle fade-up">日本語対応 × Google Drive連携で選ぶなら</p>
+    <h2 class="section-title fade-up">Recording Proが選ばれる理由</h2>
+    <p class="section-subtitle fade-up">日本語1on1に特化した録画 × AI × Drive連携</p>
     <div class="comparison-table-wrap fade-up">
       <table class="comparison-table">
         <thead>
@@ -1167,10 +1049,7 @@
     </div>
     <div class="comparison-note">※ 2026年4月時点の各社公開情報に基づく</div>
     <div class="section-cta fade-up">
-      <a href="https://recordings-pro.lemonsqueezy.com/checkout" class="btn-primary" target="_blank">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="10,8 16,12 10,16" fill="currentColor"/></svg>
-        AI議事録を使ってみる
-      </a>
+      <a href="#pricing" class="btn-secondary">料金を見る</a>
     </div>
   </section>
 
@@ -1281,10 +1160,10 @@
   <section class="cta">
     <div class="cta-box fade-up">
       <h2>1on1の記録を、今日から自動化しませんか？</h2>
-      <p>25分の録画 + ローカル保存が無料。AIの議事録生成も、Lightプラン&#165;680/月〜ですぐに試せます。</p>
+      <p>25分の録画 + ローカル保存が無料。カード登録不要で、次の1on1からすぐ使えます。</p>
       <a href="https://chromewebstore.google.com/detail/recording-pro/pbdhlplocefcgcngpmlnjnhfmapioaop" class="btn-primary" target="_blank">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="10,8 16,12 10,16" fill="currentColor"/></svg>
-        無料で1on1の議事録化を試す
+        Chrome拡張を無料で追加
       </a>
     </div>
   </section>

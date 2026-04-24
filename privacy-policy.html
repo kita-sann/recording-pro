@@ -34,30 +34,25 @@
     <h2>ローカルに保存されるデータ</h2>
     <ul>
       <li>設定情報（Google DriveフォルダID、AIプロバイダー設定、担当者リスト）</li>
-      <li>APIキー（OpenAI、Anthropic）- ブラウザのローカルストレージにのみ保存</li>
+      <li>ライセンスキー - ブラウザのローカルストレージにのみ保存</li>
       <li>録画データ - 一時的にブラウザのキャッシュに保存され、保存/破棄後に削除</li>
     </ul>
 
     <h2>外部サービスとの連携</h2>
     <h3>Google Drive</h3>
     <ul>
-      <li>ユーザーがDrive連携を有効にした場合のみ使用</li>
+      <li>ユーザーがDrive連携を有効にした場合のみ使用（Light以上の有料プラン）</li>
       <li>OAuth 2.0認証でユーザーのGoogleアカウントに接続</li>
       <li>スコープ: <code>drive.file</code>（本拡張機能が作成したファイルのみアクセス可能）</li>
       <li>録画ファイルおよびAI分析結果をユーザー指定のフォルダにアップロード</li>
     </ul>
 
-    <h3>OpenAI API</h3>
+    <h3>AI分析（サーバー経由）</h3>
     <ul>
-      <li>ユーザーがAI分析を有効にし、APIキーを設定した場合のみ使用</li>
-      <li>音声データをWhisper APIに送信して文字起こし</li>
-      <li>文字起こし結果をGPT-4oに送信して分析（議事録・フィードバック）</li>
-    </ul>
-
-    <h3>Anthropic API</h3>
-    <ul>
-      <li>ユーザーがAIプロバイダーとしてAnthropicを選択した場合のみ使用</li>
-      <li>文字起こし結果をClaude APIに送信して分析</li>
+      <li>Light以上の有料プランでは、当社サーバーを経由してAI機能を提供します（APIキーの用意は不要）</li>
+      <li>音声データをサーバーに送信し、文字起こしおよび分析（議事録・フィードバック）を実行</li>
+      <li>送信された音声データ・文字起こし結果は処理完了後にサーバーから削除されます</li>
+      <li>AIプロバイダー（OpenAI、Anthropic等）への送信は当社サーバーから行われます</li>
     </ul>
 
     <h2>権限の使用目的</h2>
@@ -67,7 +62,7 @@
       <li><strong>offscreen</strong>: バックグラウンドでの録画処理</li>
       <li><strong>downloads</strong>: 録画ファイルのローカルダウンロード</li>
       <li><strong>notifications</strong>: 録画の開始・停止・エラー通知</li>
-      <li><strong>alarms</strong>: 録画制限（Free: 25分 / Pro: 60分）のタイマー</li>
+      <li><strong>alarms</strong>: 録画制限（Free 25分 / Light 40分 / Basic 60分 / Heavy 120分）のタイマー</li>
     </ul>
 
     <h2>データの共有</h2>
@@ -91,30 +86,25 @@
     <h2>Data Stored Locally</h2>
     <ul>
       <li>Settings (Google Drive folder ID, AI provider preferences, staff list)</li>
-      <li>API keys (OpenAI, Anthropic) - stored only in browser local storage</li>
+      <li>License key - stored only in browser local storage</li>
       <li>Recording data - temporarily cached in the browser and deleted after save/discard</li>
     </ul>
 
     <h2>External Service Integrations</h2>
     <h3>Google Drive</h3>
     <ul>
-      <li>Used only when the user enables Drive integration</li>
+      <li>Used only when the user enables Drive integration (Light plan and above)</li>
       <li>Connects to the user's Google account via OAuth 2.0</li>
       <li>Scope: <code>drive.file</code> (can only access files created by this extension)</li>
       <li>Uploads recording files and AI analysis results to a user-specified folder</li>
     </ul>
 
-    <h3>OpenAI API</h3>
+    <h3>AI Analysis (Server-Proxied)</h3>
     <ul>
-      <li>Used only when the user enables AI analysis and provides an API key</li>
-      <li>Sends audio data to the Whisper API for transcription</li>
-      <li>Sends transcription results to GPT-4o for analysis (meeting minutes / feedback)</li>
-    </ul>
-
-    <h3>Anthropic API</h3>
-    <ul>
-      <li>Used only when the user selects Anthropic as their AI provider</li>
-      <li>Sends transcription results to the Claude API for analysis</li>
+      <li>For Light plan and above, AI features are provided through our server (no API key required)</li>
+      <li>Audio data is sent to our server for transcription and analysis (meeting minutes / feedback)</li>
+      <li>Audio data and transcription results are deleted from our server after processing</li>
+      <li>Requests to AI providers (OpenAI, Anthropic, etc.) are made from our server</li>
     </ul>
 
     <h2>Permission Usage</h2>
@@ -124,7 +114,7 @@
       <li><strong>offscreen</strong>: Background recording processing</li>
       <li><strong>downloads</strong>: Local download of recordings</li>
       <li><strong>notifications</strong>: Recording start/stop/error alerts</li>
-      <li><strong>alarms</strong>: 45-minute recording limit timer</li>
+      <li><strong>alarms</strong>: Recording limit timer (Free 25 min / Light 40 min / Basic 60 min / Heavy 120 min)</li>
     </ul>
 
     <h2>Data Sharing</h2>

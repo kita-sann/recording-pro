@@ -67,7 +67,8 @@ function updateOptionsPlanUI(plan, expiresAt) {
   } else {
     licenseActivateSection.classList.add('hidden');
     licenseActiveSection.classList.remove('hidden');
-    licensePlanName.textContent = plan === 'pro' ? 'Pro' : 'Team';
+    const planNames = { light: 'Light', basic: 'Basic', heavy: 'Heavy' };
+    licensePlanName.textContent = planNames[plan] || plan.charAt(0).toUpperCase() + plan.slice(1);
     if (expiresAt) {
       licenseExpires.textContent = new Date(expiresAt).toLocaleDateString();
       licenseExpiresRow.style.display = '';
