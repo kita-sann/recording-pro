@@ -40,12 +40,46 @@ let downloadResolve = null;
 let currentStaffFolderId = null;
 let autoStopTriggered = false;
 
+// service worker再起動時にsession storageから状態を復元
+chrome.storage.session.get(
+  ['pendingRecording', 'isRecording', 'recordingStartTime', 'currentStaffFolderId'],
+  (data) => {
+    if (data.pendingRecording) pendingRecording = data.pendingRecording;
+    if (data.isRecording) {
+      isRecording = data.isRecording;
+      recordingStartTime = data.recordingStartTime || null;
+      updateIcon(true);
+    }
+    if (data.currentStaffFolderId) currentStaffFolderId = data.currentStaffFolderId;
+  }
+);
+
+function persistSession(updates) {
+  const sets = {};
+  const removes = [];
+  for (const [key, value] of Object.entries(updates)) {
+    if (value != null && value !== false) {
+      sets[key] = value;
+    } else {
+      removes.push(key);
+    }
+  }
+  if (Object.keys(sets).length) chrome.storage.session.set(sets);
+  if (removes.length) chrome.storage.session.remove(removes);
+}
+
+function persistPendingRecording(value) {
+  pendingRecording = value;
+  persistSession({ pendingRecording: value });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
     case 'offscreen-ready':
     case 'recording-started':
       isRecording = true;
       recordingStartTime = Date.now();
+      persistSession({ isRecording: true, recordingStartTime });
       updateIcon(true);
       // アラームは handleStartCapture でプラン別に設定済み。ここでは上書きしない。
       return false;
@@ -57,6 +91,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'recording-error':
       isRecording = false;
       recordingStartTime = null;
+      persistSession({ isRecording: false, recordingStartTime: null });
       updateIcon(false);
       notifyPopup({ type: 'error', message: message.error });
       chrome.notifications.create({
@@ -102,13 +137,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           modeMinutes: message.modeMinutes !== false,
           modeFeedback: message.modeFeedback || false
         });
-        pendingRecording = null;
+        persistPendingRecording(null);
       }
       sendResponse({ success: true });
       return false;
 
     case 'discard-recording':
-      pendingRecording = null;
+      persistPendingRecording(null);
       caches.delete('recording-pro-temp');
       sendResponse({ success: true });
       return false;
@@ -158,6 +193,7 @@ async function ensureOffscreenDocument() {
 async function handleStartCapture(mode, audio, staffFolderId) {
   try {
     currentStaffFolderId = staffFolderId || null;
+    persistSession({ currentStaffFolderId });
 
     // プラン別の録画時間制限
     const { plan, features } = await getLicenseStatus();
@@ -187,6 +223,7 @@ function handleStopCapture() {
   chrome.runtime.sendMessage({ type: 'stop-recording' });
   isRecording = false;
   recordingStartTime = null;
+  persistSession({ isRecording: false, recordingStartTime: null });
   updateIcon(false);
   chrome.alarms.clear('recording-warning');
   chrome.alarms.clear('recording-auto-stop');
@@ -197,6 +234,7 @@ async function handleRecordingComplete(size) {
   const filename = `recording-${timestamp}.webm`;
   const staffFolderId = currentStaffFolderId;
   currentStaffFolderId = null;
+  persistSession({ currentStaffFolderId: null });
 
   if (autoStopTriggered) {
     autoStopTriggered = false;
@@ -215,7 +253,7 @@ async function handleRecordingComplete(size) {
     return;
   }
 
-  pendingRecording = { filename, size, staffFolderId };
+  persistPendingRecording({ filename, size, staffFolderId });
 
   notifyPopup({
     type: 'recording-pending',
