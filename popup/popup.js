@@ -199,6 +199,19 @@ chrome.runtime.onMessage.addListener((message) => {
     case 'upload-start':
       addLog(msg('uploading', message.filename), 'info');
       break;
+    case 'upload-progress': {
+      const progressEl = document.getElementById('upload-progress');
+      if (progressEl) {
+        progressEl.textContent = `${new Date().toLocaleTimeString('ja-JP')} アップロード中... ${message.percent}%`;
+      } else {
+        const entry = document.createElement('div');
+        entry.className = 'log-entry info';
+        entry.id = 'upload-progress';
+        entry.textContent = `${new Date().toLocaleTimeString('ja-JP')} アップロード中... ${message.percent}%`;
+        logEl.prepend(entry);
+      }
+      break;
+    }
     case 'upload-complete':
       addLog(msg('uploadComplete', message.filename), 'success');
       break;
@@ -295,11 +308,31 @@ function showSavePrompt(filename, size) {
   savePrompt.classList.remove('hidden');
 }
 
+const MAX_LOG_ENTRIES = 50;
+
 function addLog(text, type = '') {
+  const time = new Date().toLocaleTimeString('ja-JP');
   const entry = document.createElement('div');
   entry.className = `log-entry ${type}`;
-  entry.textContent = `${new Date().toLocaleTimeString('ja-JP')} ${text}`;
+  entry.textContent = `${time} ${text}`;
   logEl.prepend(entry);
+
+  chrome.storage.local.get({ logs: [] }, (data) => {
+    const logs = [{ text, type, time: Date.now() }, ...data.logs].slice(0, MAX_LOG_ENTRIES);
+    chrome.storage.local.set({ logs });
+  });
+}
+
+function restoreLogs() {
+  chrome.storage.local.get({ logs: [] }, (data) => {
+    for (const log of data.logs.reverse()) {
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${log.type}`;
+      const t = new Date(log.time).toLocaleTimeString('ja-JP');
+      entry.textContent = `${t} ${log.text}`;
+      logEl.prepend(entry);
+    }
+  });
 }
 
 function formatSize(bytes) {
@@ -307,6 +340,8 @@ function formatSize(bytes) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+restoreLogs();
 
 chrome.runtime.sendMessage({ type: 'get-status' }, (response) => {
   if (response?.isRecording) {

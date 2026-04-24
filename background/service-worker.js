@@ -259,7 +259,26 @@ async function processRecording(filename, size, staffFolderId, outputOptions = {
       const blob = await response.blob();
 
       notifyPopup({ type: 'upload-start', filename });
-      const fileId = await uploadToDrive(blob, filename, targetFolderId);
+
+      // Keep-alive: prevent SW termination during upload
+      const keepAliveInterval = setInterval(() => {
+        chrome.runtime.getPlatformInfo(() => {});
+      }, 20000);
+
+      let lastProgress = -1;
+      const onProgress = (percent) => {
+        if (percent !== lastProgress) {
+          lastProgress = percent;
+          notifyPopup({ type: 'upload-progress', filename, percent });
+        }
+      };
+
+      let fileId;
+      try {
+        fileId = await uploadToDrive(blob, filename, targetFolderId, onProgress);
+      } finally {
+        clearInterval(keepAliveInterval);
+      }
       notifyPopup({ type: 'upload-complete', filename, fileId });
 
       if (features.ai && settings.licenseKey && (outputOptions.transcription || outputOptions.aiAnalysis)) {
