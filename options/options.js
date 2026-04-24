@@ -46,7 +46,7 @@ const proTagDrive = document.getElementById('pro-tag-drive');
 const proTagAi = document.getElementById('pro-tag-ai');
 const sectionDrive = document.getElementById('section-drive');
 
-const CHECKOUT_URL = 'https://recording-pro.lemonsqueezy.com/checkout';
+const CHECKOUT_URL = 'https://recordings-pro.lemonsqueezy.com/checkout';
 
 let staffList = [];
 let currentPlan = 'free';

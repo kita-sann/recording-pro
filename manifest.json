@@ -8,7 +8,6 @@
     "storage",
     "identity",
     "offscreen",
-    "downloads",
     "notifications",
     "alarms"
   ],

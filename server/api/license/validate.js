@@ -37,9 +37,14 @@ export default async function handler(req, res) {
       const meta = data.meta || {};
       const variantName = (meta.variant_name || '').toLowerCase();
 
-      let plan = 'pro';
-      if (variantName.includes('team')) {
-        plan = 'team';
+      // プラン判定: variant_name に含まれるキーワードで決定
+      let plan = 'basic'; // デフォルト
+      if (variantName.includes('heavy') || variantName.includes('team')) {
+        plan = 'heavy';
+      } else if (variantName.includes('light')) {
+        plan = 'light';
+      } else if (variantName.includes('basic') || variantName.includes('pro')) {
+        plan = 'basic';
       }
 
       return res.status(200).json({

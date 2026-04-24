@@ -42,7 +42,7 @@ const lockTranscription = document.getElementById('lock-transcription');
 const lockAi = document.getElementById('lock-ai');
 const planLimitBadge = document.getElementById('plan-limit-badge');
 
-const CHECKOUT_URL = 'https://recording-pro.lemonsqueezy.com/checkout';
+const CHECKOUT_URL = 'https://recordings-pro.lemonsqueezy.com/checkout';
 
 let currentPlan = 'free';
 
@@ -82,6 +82,13 @@ aiAnalysisToggle.addEventListener('change', () => {
 modeMinutes.addEventListener('change', () => { saveOutputOptions(); });
 modeFeedback.addEventListener('change', () => { saveOutputOptions(); });
 
+const PLAN_LIMIT_MESSAGES = {
+  free: 'freePlanLimit',
+  light: 'lightPlanLimit',
+  basic: 'basicPlanLimit',
+  heavy: 'heavyPlanLimit'
+};
+
 function updatePlanUI(plan) {
   currentPlan = plan;
   const isFree = plan === 'free';
@@ -89,9 +96,9 @@ function updatePlanUI(plan) {
   // バッジ更新
   planBadge.textContent = plan.toUpperCase();
   planBadge.className = `plan-badge ${plan}`;
-  planLimitBadge.textContent = isFree ? msg('freePlanLimit') : msg('proPlanLimit');
+  planLimitBadge.textContent = msg(PLAN_LIMIT_MESSAGES[plan] || 'freePlanLimit');
 
-  // Pro機能ロック
+  // 有料機能ロック
   if (isFree) {
     transcriptionToggle.checked = false;
     transcriptionToggle.disabled = true;
@@ -109,6 +116,38 @@ function updatePlanUI(plan) {
   }
 
   updateAiToggleState();
+  updateUsageDisplay(isFree);
+}
+
+const usageDisplay = document.getElementById('usage-display');
+const transcribeBar = document.getElementById('transcribe-bar');
+const analysisBar = document.getElementById('analysis-bar');
+const transcribeText = document.getElementById('transcribe-text');
+const analysisText = document.getElementById('analysis-text');
+
+function updateUsageDisplay(isFree) {
+  if (isFree) {
+    usageDisplay.classList.add('hidden');
+    return;
+  }
+  chrome.runtime.sendMessage({ type: 'get-usage-status' }, (usage) => {
+    if (!usage || !usage.transcribeMax) {
+      usageDisplay.classList.add('hidden');
+      return;
+    }
+    usageDisplay.classList.remove('hidden');
+
+    const tPct = usage.transcribeMax > 0 ? Math.min(100, (usage.transcribeUsed / usage.transcribeMax) * 100) : 0;
+    const aPct = usage.analysisMax > 0 ? Math.min(100, (usage.analysisUsed / usage.analysisMax) * 100) : 0;
+
+    transcribeBar.style.width = `${tPct}%`;
+    transcribeBar.className = `usage-bar${tPct >= 90 ? ' warning' : ''}`;
+    transcribeText.textContent = `${Math.round(usage.transcribeUsed / 60 * 10) / 10}/${usage.transcribeMax / 60}h`;
+
+    analysisBar.style.width = `${aPct}%`;
+    analysisBar.className = `usage-bar${aPct >= 90 ? ' warning' : ''}`;
+    analysisText.textContent = `${usage.analysisUsed}/${usage.analysisMax}回`;
+  });
 }
 
 // プラン状態を取得
