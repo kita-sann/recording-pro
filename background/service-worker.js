@@ -1,34 +1,30 @@
 import { uploadToDrive } from '../lib/drive-uploader.js';
 import { analyzeRecording } from '../lib/ai-analyzer.js';
-import { getLicenseStatus, activateLicense, deactivateLicense } from '../lib/license.js';
-import { checkLimits, addTranscribeMinutes, addAnalysisCount } from '../lib/usage-tracker.js';
+
+const MAX_RECORDING_MINUTES = 120;
+const WARNING_BEFORE_AUTO_STOP_MINUTES = 10;
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (!isRecording) return;
   if (alarm.name === 'recording-warning') {
-    notifyPopup({ type: 'error', message: '残り10分で録画が自動停止します' });
+    const msg = `残り${WARNING_BEFORE_AUTO_STOP_MINUTES}分で録画が自動停止します`;
+    notifyPopup({ type: 'error', message: msg });
     chrome.notifications.create({
       type: 'basic',
       iconUrl: 'icons/icon128.png',
       title: 'Recording Pro',
-      message: '残り10分で録画が自動停止します'
+      message: msg
     });
   } else if (alarm.name === 'recording-auto-stop') {
     autoStopTriggered = true;
-    getLicenseStatus().then(({ plan, features }) => {
-      const maxMin = features.maxMinutes || 25;
-      const msg = `${maxMin}分経過のため録画を自動停止しました`;
-      handleStopCapture();
-      notifyPopup({ type: 'error', message: msg });
-      if (plan === 'free') {
-        notifyPopup({ type: 'plan-limit-reached', maxMinutes: maxMin });
-      }
-      chrome.notifications.create({
-        type: 'basic',
-        iconUrl: 'icons/icon128.png',
-        title: 'Recording Pro',
-        message: msg
-      });
+    const msg = `${MAX_RECORDING_MINUTES}分経過のため録画を自動停止しました`;
+    handleStopCapture();
+    notifyPopup({ type: 'error', message: msg });
+    chrome.notifications.create({
+      type: 'basic',
+      iconUrl: 'icons/icon128.png',
+      title: 'Recording Pro',
+      message: msg
     });
   }
 });
@@ -81,7 +77,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       recordingStartTime = Date.now();
       persistSession({ isRecording: true, recordingStartTime });
       updateIcon(true);
-      // アラームは handleStartCapture でプラン別に設定済み。ここでは上書きしない。
       return false;
 
     case 'recording-complete':
@@ -148,22 +143,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: true });
       return false;
 
-    case 'get-plan-status':
-      getLicenseStatus().then(status => sendResponse(status));
-      return true; // async sendResponse
-
-    case 'activate-license':
-      activateLicense(message.key).then(result => sendResponse(result));
-      return true;
-
-    case 'deactivate-license':
-      deactivateLicense().then(() => sendResponse({ success: true }));
-      return true;
-
-    case 'get-usage-status':
-      getLicenseStatus().then(({ features }) => checkLimits(features)).then(usage => sendResponse(usage));
-      return true;
-
     default:
       return false;
   }
@@ -195,11 +174,6 @@ async function handleStartCapture(mode, audio, staffFolderId) {
     currentStaffFolderId = staffFolderId || null;
     persistSession({ currentStaffFolderId });
 
-    // プラン別の録画時間制限
-    const { plan, features } = await getLicenseStatus();
-    const maxMin = features.maxMinutes || 25;
-    const warnMin = Math.max(maxMin - 10, 1);
-
     await ensureOffscreenDocument();
     chrome.runtime.sendMessage({
       type: 'start-recording',
@@ -207,13 +181,11 @@ async function handleStartCapture(mode, audio, staffFolderId) {
       audio
     });
 
-    // プランに応じたアラーム設定（recording-started でセットしていたものを上書き）
+    const warnMin = Math.max(MAX_RECORDING_MINUTES - WARNING_BEFORE_AUTO_STOP_MINUTES, 1);
     chrome.alarms.clear('recording-warning');
     chrome.alarms.clear('recording-auto-stop');
     chrome.alarms.create('recording-warning', { delayInMinutes: warnMin });
-    chrome.alarms.create('recording-auto-stop', { delayInMinutes: maxMin });
-
-    notifyPopup({ type: 'plan-info', plan, maxMinutes: maxMin });
+    chrome.alarms.create('recording-auto-stop', { delayInMinutes: MAX_RECORDING_MINUTES });
   } catch (error) {
     notifyPopup({ type: 'error', message: error.message });
   }
@@ -281,17 +253,13 @@ async function processRecording(filename, size, staffFolderId, outputOptions = {
     return;
   }
 
-  // プランチェック
-  const { features } = await getLicenseStatus();
-
-  // Drive アップロード（設定時のみ）
   const settings = await chrome.storage.local.get([
-    'driveFolderId', 'driveEnabled', 'aiEnabled', 'aiProvider', 'licenseKey'
+    'driveFolderId', 'driveEnabled', 'aiEnabled', 'openaiApiKey'
   ]);
 
   const targetFolderId = staffFolderId || settings.driveFolderId;
 
-  if (settings.driveEnabled && targetFolderId && features.drive) {
+  if (settings.driveEnabled && targetFolderId) {
     try {
       const cache = await caches.open('recording-pro-temp');
       const response = await cache.match('https://recording-pro.local/latest');
@@ -324,49 +292,38 @@ async function processRecording(filename, size, staffFolderId, outputOptions = {
       }
       notifyPopup({ type: 'upload-complete', filename, fileId });
 
-      if (features.ai && settings.licenseKey && (outputOptions.transcription || outputOptions.aiAnalysis)) {
-        // Keep-alive: prevent SW termination during AI analysis
-        const aiKeepAliveInterval = setInterval(() => {
-          chrome.runtime.getPlatformInfo(() => {});
-        }, 20000);
-        try {
-          // 月間利用量の上限チェック
-          const limits = await checkLimits(features);
-          const needTranscribe = outputOptions.transcription || outputOptions.aiAnalysis;
-          const needAnalysis = outputOptions.aiAnalysis;
+      const wantTranscribe = outputOptions.transcription || outputOptions.aiAnalysis;
+      const wantAnalysis = outputOptions.aiAnalysis;
 
-          if (needTranscribe && !limits.canTranscribe) {
-            notifyPopup({ type: 'error', message: `今月の文字起こし��限（${features.maxTranscribeHours}時間）に達しました。上位プランへのアップグレードをご検討ください。` });
-          } else if (needAnalysis && !limits.canAnalyze) {
-            notifyPopup({ type: 'error', message: `今月のAI分析上限（${features.maxAnalysis}回）に達しました。上位プランへのアップグレードをご検討ください。` });
-          } else {
+      if (settings.aiEnabled && wantTranscribe) {
+        if (!settings.openaiApiKey) {
+          notifyPopup({ type: 'log', message: 'AI解析スキップ: OpenAI APIキー未設定' });
+        } else {
+          // Keep-alive: prevent SW termination during AI analysis
+          const aiKeepAliveInterval = setInterval(() => {
+            chrome.runtime.getPlatformInfo(() => {});
+          }, 20000);
+          try {
             notifyPopup({ type: 'analysis-start', filename });
-            const result = await analyzeRecording(blob, settings.aiProvider, settings.licenseKey, {
-              transcription: needTranscribe,
-              aiAnalysis: needAnalysis,
+            const result = await analyzeRecording(blob, settings.openaiApiKey, {
+              transcription: wantTranscribe,
+              aiAnalysis: wantAnalysis,
               modeMinutes: outputOptions.modeMinutes,
               modeFeedback: outputOptions.modeFeedback
             });
             if (result) {
-              // 利用量を記録
-              const recordingDurationMin = size ? Math.ceil((size / (64 * 1024 / 8)) / 60) : 1;
-              if (needTranscribe) await addTranscribeMinutes(recordingDurationMin);
-              if (needAnalysis) await addAnalysisCount();
-
-              const suffix = needAnalysis ? '-analysis.txt' : '-transcript.txt';
+              const suffix = wantAnalysis ? '-analysis.txt' : '-transcript.txt';
               const resultFilename = `${filename.replace('.webm', '')}${suffix}`;
               const resultBlob = new Blob([result], { type: 'text/plain' });
               await uploadToDrive(resultBlob, resultFilename, targetFolderId);
               notifyPopup({ type: 'analysis-complete', filename, analysis: result });
             }
+          } catch (aiError) {
+            notifyPopup({ type: 'error', message: `AI分析エラー: ${aiError.message}` });
+          } finally {
+            clearInterval(aiKeepAliveInterval);
           }
-        } catch (aiError) {
-          notifyPopup({ type: 'error', message: `AI分析エラー: ${aiError.message}` });
-        } finally {
-          clearInterval(aiKeepAliveInterval);
         }
-      } else {
-        notifyPopup({ type: 'log', message: `AI分析スキップ: features.ai=${features.ai}, licenseKey=${!!settings.licenseKey}, transcription=${outputOptions.transcription}, aiAnalysis=${outputOptions.aiAnalysis}` });
       }
 
       await caches.delete('recording-pro-temp');
