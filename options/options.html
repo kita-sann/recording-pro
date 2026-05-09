@@ -10,34 +10,8 @@
   <div class="container">
     <h1 data-i18n="optionsTitle"></h1>
 
-    <section class="section license-section">
-      <h2 data-i18n="planLicense"></h2>
-      <div class="plan-status-row">
-        <span class="plan-current-label" data-i18n="currentPlan"></span>
-        <span id="options-plan-badge" class="plan-badge-lg free">FREE</span>
-      </div>
-      <div id="license-activate" class="license-form">
-        <div class="field">
-          <label for="license-key-input" data-i18n="licenseKey"></label>
-          <div class="license-input-row">
-            <input type="text" id="license-key-input" data-i18n-placeholder="licenseKeyPlaceholder">
-            <button id="license-activate-btn" class="btn-add" type="button" data-i18n="activate"></button>
-          </div>
-          <p id="license-error" class="license-error hidden"></p>
-        </div>
-        <p class="hint"><span data-i18n="licenseHint"></span> <a id="options-upgrade-link" href="#" class="link-gold" data-i18n="purchasePro"></a></p>
-      </div>
-      <div id="license-active" class="license-active hidden">
-        <div class="license-info">
-          <div><strong data-i18n="planLabel"></strong> <span id="license-plan-name"></span></div>
-          <div id="license-expires-row"><strong data-i18n="expiresAt"></strong> <span id="license-expires"></span></div>
-        </div>
-        <button id="license-deactivate-btn" class="btn-deactivate" type="button" data-i18n="deactivateLicense"></button>
-      </div>
-    </section>
-
     <section class="section" id="section-drive">
-      <h2><span data-i18n="driveIntegration"></span> <span id="pro-tag-drive" class="pro-tag hidden">PRO</span></h2>
+      <h2 data-i18n="driveIntegration"></h2>
       <div class="field">
         <label>
           <label class="toggle-switch">
@@ -56,7 +30,7 @@
     </section>
 
     <section class="section">
-      <h2><span data-i18n="aiAutoAnalysis"></span> <span id="pro-tag-ai" class="pro-tag hidden">PRO</span></h2>
+      <h2 data-i18n="aiAutoAnalysis"></h2>
       <div class="field">
         <label>
           <label class="toggle-switch">
@@ -68,12 +42,16 @@
         </label>
       </div>
       <div class="field">
-        <label for="ai-provider" data-i18n="aiProvider"></label>
-        <select id="ai-provider">
-          <option value="openai" data-i18n="aiProviderOpenai"></option>
-          <option value="anthropic" data-i18n="aiProviderAnthropic"></option>
-        </select>
-        <p class="hint" data-i18n="aiProviderHint"></p>
+        <label for="openai-api-key" data-i18n="openaiApiKey"></label>
+        <div class="api-key-row">
+          <input type="password" id="openai-api-key" autocomplete="off" spellcheck="false" placeholder="sk-...">
+          <button id="api-key-toggle" class="icon-btn" type="button" title="表示切替">👁</button>
+        </div>
+        <div class="api-key-actions">
+          <button id="api-key-test-btn" class="btn-add" type="button" data-i18n="apiKeyTest"></button>
+          <span id="api-key-status" class="api-key-status"></span>
+        </div>
+        <p class="hint" data-i18n="openaiApiKeyHint"></p>
       </div>
     </section>
 

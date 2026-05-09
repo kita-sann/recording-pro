@@ -271,115 +271,55 @@ h2 {
   color: #34d399;
 }
 
-/* License section */
-.plan-status-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.plan-current-label {
-  font-size: 14px;
-  color: #ccc;
-}
-
-.plan-badge-lg {
-  font-size: 13px;
-  font-weight: 700;
-  padding: 4px 12px;
-  border-radius: 6px;
-  letter-spacing: 0.5px;
-}
-
-.plan-badge-lg.free {
-  background: rgba(255, 255, 255, 0.1);
-  color: #888;
-}
-
-.plan-badge-lg.pro {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  color: #fff;
-}
-
-.plan-badge-lg.team {
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  color: #fff;
-}
-
-.license-input-row {
+/* OpenAI API key */
+.api-key-row {
   display: flex;
   gap: 8px;
+  align-items: stretch;
 }
 
-.license-input-row input {
+.api-key-row input {
   flex: 1;
 }
 
-.license-error {
-  color: #f87171;
-  font-size: 12px;
-  margin-top: 4px;
-}
-
-.license-error.hidden {
-  display: none;
-}
-
-.license-active.hidden {
-  display: none;
-}
-
-.license-info {
-  font-size: 14px;
+.icon-btn {
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
   color: #ccc;
-  margin-bottom: 12px;
-  line-height: 1.8;
-}
-
-.btn-deactivate {
-  padding: 6px 16px;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: 6px;
-  color: #f87171;
-  font-size: 12px;
   cursor: pointer;
+  font-size: 14px;
 }
 
-.btn-deactivate:hover {
-  background: rgba(239, 68, 68, 0.25);
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.link-gold {
-  color: #f59e0b;
-  text-decoration: none;
+.api-key-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
 }
 
-.link-gold:hover {
-  text-decoration: underline;
+.api-key-status {
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.pro-tag {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  color: #fff;
-  vertical-align: middle;
-  letter-spacing: 0.5px;
+.api-key-status.valid {
+  color: #34d399;
 }
 
-.pro-tag.hidden {
-  display: none;
+.api-key-status.invalid {
+  color: #f87171;
+}
+
+.api-key-status.warning {
+  color: #fbbf24;
 }
 
 .hidden {
   display: none;
-}
-
-.section-disabled {
-  opacity: 0.5;
-  pointer-events: none;
 }

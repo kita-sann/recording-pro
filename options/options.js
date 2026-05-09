@@ -17,7 +17,6 @@ const msg = (key, ...subs) => chrome.i18n.getMessage(key, subs);
 const driveEnabled = document.getElementById('drive-enabled');
 const driveFolderId = document.getElementById('drive-folder-id');
 const aiEnabled = document.getElementById('ai-enabled');
-const aiProvider = document.getElementById('ai-provider');
 const videoQuality = document.getElementById('video-quality');
 const saveBtn = document.getElementById('save-btn');
 const saveStatus = document.getElementById('save-status');
@@ -30,98 +29,72 @@ const staffNameInput = document.getElementById('staff-name-input');
 const staffFolderInput = document.getElementById('staff-folder-input');
 const staffAddBtn = document.getElementById('staff-add-btn');
 
-// License elements
-const optionsPlanBadge = document.getElementById('options-plan-badge');
-const licenseActivateSection = document.getElementById('license-activate');
-const licenseActiveSection = document.getElementById('license-active');
-const licenseKeyInput = document.getElementById('license-key-input');
-const licenseActivateBtn = document.getElementById('license-activate-btn');
-const licenseDeactivateBtn = document.getElementById('license-deactivate-btn');
-const licenseError = document.getElementById('license-error');
-const licensePlanName = document.getElementById('license-plan-name');
-const licenseExpires = document.getElementById('license-expires');
-const licenseExpiresRow = document.getElementById('license-expires-row');
-const optionsUpgradeLink = document.getElementById('options-upgrade-link');
-const proTagDrive = document.getElementById('pro-tag-drive');
-const proTagAi = document.getElementById('pro-tag-ai');
-const sectionDrive = document.getElementById('section-drive');
-
-const CHECKOUT_URL = 'https://recordings-pro.lemonsqueezy.com/checkout';
+const apiKeyInput = document.getElementById('openai-api-key');
+const apiKeyToggleBtn = document.getElementById('api-key-toggle');
+const apiKeyTestBtn = document.getElementById('api-key-test-btn');
+const apiKeyStatusEl = document.getElementById('api-key-status');
 
 let staffList = [];
-let currentPlan = 'free';
+let savedApiKey = '';
 
-function updateOptionsPlanUI(plan, expiresAt) {
-  currentPlan = plan;
-  const isFree = plan === 'free';
+const KEY_FORMAT_RE = /^sk-[A-Za-z0-9_\-]{20,}$/;
 
-  optionsPlanBadge.textContent = plan.toUpperCase();
-  optionsPlanBadge.className = `plan-badge-lg ${plan}`;
-
-  if (isFree) {
-    licenseActivateSection.classList.remove('hidden');
-    licenseActiveSection.classList.add('hidden');
-    proTagDrive.classList.remove('hidden');
-    proTagAi.classList.remove('hidden');
-    sectionDrive.classList.add('section-disabled');
-  } else {
-    licenseActivateSection.classList.add('hidden');
-    licenseActiveSection.classList.remove('hidden');
-    const planNames = { light: 'Light', basic: 'Basic', heavy: 'Heavy' };
-    licensePlanName.textContent = planNames[plan] || plan.charAt(0).toUpperCase() + plan.slice(1);
-    if (expiresAt) {
-      licenseExpires.textContent = new Date(expiresAt).toLocaleDateString();
-      licenseExpiresRow.style.display = '';
-    } else {
-      licenseExpiresRow.style.display = 'none';
-    }
-    proTagDrive.classList.add('hidden');
-    proTagAi.classList.add('hidden');
-    sectionDrive.classList.remove('section-disabled');
-  }
+function maskKey(key) {
+  if (!key) return '';
+  const tail = key.slice(-4);
+  return `sk-...${tail}`;
 }
 
-// Load plan status
-chrome.runtime.sendMessage({ type: 'get-plan-status' }, (response) => {
-  if (response?.plan) {
-    updateOptionsPlanUI(response.plan, response.expiresAt);
+function setApiKeyStatus(text, kind) {
+  apiKeyStatusEl.textContent = text || '';
+  apiKeyStatusEl.className = 'api-key-status' + (kind ? ` ${kind}` : '');
+}
+
+apiKeyToggleBtn.addEventListener('click', () => {
+  apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+});
+
+// マスク表示中にフォーカスされたら、編集できるよう実キーへ展開
+apiKeyInput.addEventListener('focus', () => {
+  if (savedApiKey && apiKeyInput.value === maskKey(savedApiKey)) {
+    apiKeyInput.value = savedApiKey;
   }
 });
 
-// Activate license
-licenseActivateBtn.addEventListener('click', () => {
-  const key = licenseKeyInput.value.trim();
-  if (!key) return;
+apiKeyInput.addEventListener('input', () => {
+  setApiKeyStatus('', '');
+});
 
-  licenseActivateBtn.disabled = true;
-  licenseActivateBtn.textContent = msg('activating');
-  licenseError.classList.add('hidden');
+apiKeyTestBtn.addEventListener('click', async () => {
+  const key = apiKeyInput.value.trim();
+  if (!key) {
+    setApiKeyStatus(msg('apiKeyRequired'), 'invalid');
+    return;
+  }
+  if (!KEY_FORMAT_RE.test(key)) {
+    setApiKeyStatus(msg('apiKeyFormatHint'), 'invalid');
+    return;
+  }
 
-  chrome.runtime.sendMessage({ type: 'activate-license', key }, (result) => {
-    licenseActivateBtn.disabled = false;
-    licenseActivateBtn.textContent = msg('activate');
-
-    if (result?.valid) {
-      updateOptionsPlanUI(result.plan, result.expiresAt);
-      licenseKeyInput.value = '';
+  setApiKeyStatus(msg('apiKeyValidating'), 'warning');
+  apiKeyTestBtn.disabled = true;
+  try {
+    const res = await fetch('https://api.openai.com/v1/models', {
+      method: 'GET',
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    if (res.ok) {
+      setApiKeyStatus(msg('apiKeyValid'), 'valid');
+    } else if (res.status === 401) {
+      setApiKeyStatus(msg('apiKeyInvalid'), 'invalid');
     } else {
-      licenseError.textContent = result?.error || msg('invalidLicense');
-      licenseError.classList.remove('hidden');
+      setApiKeyStatus(`${msg('apiKeyInvalid')} (${res.status})`, 'warning');
     }
-  });
-});
-
-// Deactivate license
-licenseDeactivateBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'deactivate-license' }, () => {
-    updateOptionsPlanUI('free');
-  });
-});
-
-// Upgrade link
-optionsUpgradeLink.addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: CHECKOUT_URL });
+  } catch (err) {
+    setApiKeyStatus(`${msg('apiKeyInvalid')} (${err.message})`, 'warning');
+  } finally {
+    apiKeyTestBtn.disabled = false;
+  }
 });
 
 function updateToggleStatus(checkbox, statusEl) {
@@ -139,15 +112,16 @@ aiEnabled.addEventListener('change', () => updateToggleStatus(aiEnabled, aiStatu
 
 chrome.storage.local.get([
   'driveEnabled', 'driveFolderId',
-  'aiEnabled', 'aiProvider',
+  'aiEnabled', 'openaiApiKey',
   'videoQuality', 'staffList'
 ], (settings) => {
   driveEnabled.checked = settings.driveEnabled || false;
   driveFolderId.value = settings.driveFolderId || '';
   aiEnabled.checked = settings.aiEnabled || false;
-  aiProvider.value = settings.aiProvider || 'openai';
   videoQuality.value = settings.videoQuality || '2500000';
   staffList = settings.staffList || [];
+  savedApiKey = settings.openaiApiKey || '';
+  apiKeyInput.value = savedApiKey ? maskKey(savedApiKey) : '';
 
   updateToggleStatus(driveEnabled, driveStatusEl);
   updateToggleStatus(aiEnabled, aiStatusEl);
@@ -191,14 +165,30 @@ staffAddBtn.addEventListener('click', () => {
 });
 
 saveBtn.addEventListener('click', () => {
+  const rawKey = apiKeyInput.value.trim();
+  let nextKey;
+
+  if (rawKey === '') {
+    nextKey = '';
+  } else if (rawKey === maskKey(savedApiKey)) {
+    nextKey = savedApiKey;
+  } else if (KEY_FORMAT_RE.test(rawKey)) {
+    nextKey = rawKey;
+  } else {
+    setApiKeyStatus(msg('apiKeyFormatHint'), 'invalid');
+    return;
+  }
+
   chrome.storage.local.set({
     driveEnabled: driveEnabled.checked,
     driveFolderId: driveFolderId.value.trim(),
     aiEnabled: aiEnabled.checked,
-    aiProvider: aiProvider.value,
     videoQuality: videoQuality.value,
-    staffList
+    staffList,
+    openaiApiKey: nextKey
   }, () => {
+    savedApiKey = nextKey;
+    apiKeyInput.value = savedApiKey ? maskKey(savedApiKey) : '';
     saveStatus.textContent = msg('settingsSaved');
     setTimeout(() => {
       saveStatus.textContent = '';
