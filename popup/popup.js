@@ -33,18 +33,8 @@ const aiAnalysisToggle = document.getElementById('ai-analysis-toggle');
 const modeMinutes = document.getElementById('mode-minutes');
 const modeFeedback = document.getElementById('mode-feedback');
 const analysisModeRow = document.getElementById('analysis-mode-row');
-const planBadge = document.getElementById('plan-badge');
-const upgradeBanner = document.getElementById('upgrade-banner');
-const upgradeLink = document.getElementById('upgrade-link');
-const limitUpgradeLink = document.getElementById('limit-upgrade-link');
-const planLimitMsg = document.getElementById('plan-limit-msg');
-const lockTranscription = document.getElementById('lock-transcription');
-const lockAi = document.getElementById('lock-ai');
-const planLimitBadge = document.getElementById('plan-limit-badge');
 
-const CHECKOUT_URL = 'https://recordings-pro.lemonsqueezy.com/checkout';
-
-let currentPlan = 'free';
+let hasApiKey = false;
 
 function updateAiToggleState() {
   if (!transcriptionToggle.checked) {
@@ -70,6 +60,11 @@ function saveOutputOptions() {
 }
 
 transcriptionToggle.addEventListener('change', () => {
+  if (transcriptionToggle.checked && !hasApiKey) {
+    transcriptionToggle.checked = false;
+    addLog(msg('apiKeyRequired'), 'info');
+    return;
+  }
   updateAiToggleState();
   saveOutputOptions();
 });
@@ -82,102 +77,23 @@ aiAnalysisToggle.addEventListener('change', () => {
 modeMinutes.addEventListener('change', () => { saveOutputOptions(); });
 modeFeedback.addEventListener('change', () => { saveOutputOptions(); });
 
-const PLAN_LIMIT_MESSAGES = {
-  free: 'freePlanLimit',
-  light: 'lightPlanLimit',
-  basic: 'basicPlanLimit',
-  heavy: 'heavyPlanLimit'
-};
-
-function updatePlanUI(plan) {
-  currentPlan = plan;
-  const isFree = plan === 'free';
-
-  // バッジ更新
-  planBadge.textContent = plan.toUpperCase();
-  planBadge.className = `plan-badge ${plan}`;
-  planLimitBadge.textContent = msg(PLAN_LIMIT_MESSAGES[plan] || 'freePlanLimit');
-
-  // 有料機能ロック
-  if (isFree) {
-    transcriptionToggle.checked = false;
-    transcriptionToggle.disabled = true;
-    aiAnalysisToggle.checked = false;
-    aiAnalysisToggle.disabled = true;
-    lockTranscription.classList.remove('hidden');
-    lockAi.classList.remove('hidden');
-    upgradeBanner.classList.remove('hidden');
-  } else {
-    transcriptionToggle.disabled = false;
-    aiAnalysisToggle.disabled = false;
-    lockTranscription.classList.add('hidden');
-    lockAi.classList.add('hidden');
-    upgradeBanner.classList.add('hidden');
-  }
-
-  updateAiToggleState();
-  updateUsageDisplay(isFree);
-}
-
-const usageDisplay = document.getElementById('usage-display');
-const transcribeBar = document.getElementById('transcribe-bar');
-const analysisBar = document.getElementById('analysis-bar');
-const transcribeText = document.getElementById('transcribe-text');
-const analysisText = document.getElementById('analysis-text');
-
-function updateUsageDisplay(isFree) {
-  if (isFree) {
-    usageDisplay.classList.add('hidden');
-    return;
-  }
-  chrome.runtime.sendMessage({ type: 'get-usage-status' }, (usage) => {
-    if (!usage || !usage.transcribeMax) {
-      usageDisplay.classList.add('hidden');
-      return;
-    }
-    usageDisplay.classList.remove('hidden');
-
-    const tPct = usage.transcribeMax > 0 ? Math.min(100, (usage.transcribeUsed / usage.transcribeMax) * 100) : 0;
-    const aPct = usage.analysisMax > 0 ? Math.min(100, (usage.analysisUsed / usage.analysisMax) * 100) : 0;
-
-    transcribeBar.style.width = `${tPct}%`;
-    transcribeBar.className = `usage-bar${tPct >= 90 ? ' warning' : ''}`;
-    transcribeText.textContent = `${Math.round(usage.transcribeUsed / 60 * 10) / 10}/${usage.transcribeMax / 60}h`;
-
-    analysisBar.style.width = `${aPct}%`;
-    analysisBar.className = `usage-bar${aPct >= 90 ? ' warning' : ''}`;
-    analysisText.textContent = `${usage.analysisUsed}/${usage.analysisMax}回`;
-  });
-}
-
-// プラン状態を取得
-chrome.runtime.sendMessage({ type: 'get-plan-status' }, (response) => {
-  if (response?.plan) {
-    updatePlanUI(response.plan);
-  }
-});
-
-// アップグレードリンク
-upgradeLink.addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: CHECKOUT_URL });
-});
-limitUpgradeLink.addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.tabs.create({ url: CHECKOUT_URL });
-});
-
 let selectedMode = 'screen';
 let isRecording = false;
 let timerInterval = null;
 
-chrome.storage.local.get(['staffList', 'outputOptions'], (settings) => {
-  // 出力オプションの復元
+chrome.storage.local.get(['staffList', 'outputOptions', 'openaiApiKey'], (settings) => {
+  hasApiKey = !!settings.openaiApiKey;
+
   const opts = settings.outputOptions || {};
   if (opts.transcription) transcriptionToggle.checked = true;
   if (opts.aiAnalysis) aiAnalysisToggle.checked = true;
   if (opts.modeMinutes !== undefined) modeMinutes.checked = opts.modeMinutes;
   if (opts.modeFeedback !== undefined) modeFeedback.checked = opts.modeFeedback;
+
+  if (!hasApiKey && (transcriptionToggle.checked || aiAnalysisToggle.checked)) {
+    transcriptionToggle.checked = false;
+    aiAnalysisToggle.checked = false;
+  }
   updateAiToggleState();
 
   const list = settings.staffList || [];
@@ -260,6 +176,9 @@ chrome.runtime.onMessage.addListener((message) => {
     case 'analysis-complete':
       addLog(msg('analysisComplete'), 'success');
       break;
+    case 'log':
+      addLog(message.message, 'info');
+      break;
     case 'audio-level':
       if (audioLevelEl) {
         audioLevelEl.style.width = message.level + '%';
@@ -272,12 +191,6 @@ chrome.runtime.onMessage.addListener((message) => {
       if (audioIconEl) {
         audioIconEl.textContent = message.level > 3 ? '\u{1f50a}' : '\u{1f507}';
       }
-      break;
-    case 'plan-info':
-      if (message.plan) updatePlanUI(message.plan);
-      break;
-    case 'plan-limit-reached':
-      planLimitMsg.classList.remove('hidden');
       break;
     case 'capture-cancelled':
       addLog(msg('captureCancelled'), 'info');
