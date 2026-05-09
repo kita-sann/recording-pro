@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "default_locale": "ja",
   "permissions": [
     "storage",
@@ -14,7 +14,7 @@
   "host_permissions": [
     "https://www.googleapis.com/*",
     "https://accounts.google.com/*",
-    "https://server-bice-omega.vercel.app/*"
+    "https://api.openai.com/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js",
