@@ -224,38 +224,14 @@ async function startRecording(mode, includeAudio) {
         new Response(blob)
       );
 
-      // 音声をWAVに変換してキャッシュに保存（AI文字起こし用）
+      // 音声をwebm/opusのままキャッシュに保存（AI文字起こし用）
+      // WAV変換は不要 — Whisper APIはwebmを直接受付、かつサイズが大幅に小さい
       if (audioChunks.length > 0) {
-        try {
-          const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-          const wavBlob = await convertToWav(audioBlob);
-          await cache.put(
-            new Request('https://recording-pro.local/audio'),
-            new Response(wavBlob)
-          );
-        } catch (e) {
-          console.error('WAV変換失敗、元の映像から音声抽出を試みます:', e);
-          try {
-            const wavBlob = await convertToWav(blob);
-            await cache.put(
-              new Request('https://recording-pro.local/audio'),
-              new Response(wavBlob)
-            );
-          } catch (e2) {
-            console.error('映像からの音声抽出も失敗:', e2);
-          }
-        }
-      } else {
-        // 音声専用録音がない場合、映像から抽出を試みる
-        try {
-          const wavBlob = await convertToWav(blob);
-          await cache.put(
-            new Request('https://recording-pro.local/audio'),
-            new Response(wavBlob)
-          );
-        } catch (e) {
-          console.error('映像からの音声抽出失敗:', e);
-        }
+        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+        await cache.put(
+          new Request('https://recording-pro.local/audio'),
+          new Response(audioBlob)
+        );
       }
 
       chrome.runtime.sendMessage({
@@ -331,56 +307,3 @@ function stopRecording() {
   }
 }
 
-async function convertToWav(blob) {
-  const arrayBuffer = await blob.arrayBuffer();
-  const audioContext = new AudioContext({ sampleRate: 16000 });
-  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-  await audioContext.close();
-
-  // モノラルにダウンミックス
-  const length = audioBuffer.length;
-  const monoData = new Float32Array(length);
-  const channels = audioBuffer.numberOfChannels;
-  for (let ch = 0; ch < channels; ch++) {
-    const channelData = audioBuffer.getChannelData(ch);
-    for (let i = 0; i < length; i++) {
-      monoData[i] += channelData[i] / channels;
-    }
-  }
-
-  // WAVエンコード（16bit PCM）
-  const wavBuffer = encodeWav(monoData, 16000);
-  return new Blob([wavBuffer], { type: 'audio/wav' });
-}
-
-function encodeWav(samples, sampleRate) {
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
-  const view = new DataView(buffer);
-
-  function writeString(offset, str) {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
-  }
-
-  writeString(0, 'RIFF');
-  view.setUint32(4, 36 + samples.length * 2, true);
-  writeString(8, 'WAVE');
-  writeString(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // mono
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true); // byte rate
-  view.setUint16(32, 2, true); // block align
-  view.setUint16(34, 16, true); // bits per sample
-  writeString(36, 'data');
-  view.setUint32(40, samples.length * 2, true);
-
-  for (let i = 0; i < samples.length; i++) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-  }
-
-  return buffer;
-}
