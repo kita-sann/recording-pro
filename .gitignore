@@ -1,7 +1,35 @@
+# 機密情報（必須）
+.env
+.env.*
+!.env.example
+*.key
 *.pem
+cookies.txt
+session.json
+
+# 個人情報・機密データ専用フォルダ（必須）
+# README.md だけは追跡、それ以外は除外
+.private/*
+!.private/README.md
+
+# Chrome 拡張ビルド成果物
 *.crx
 *.zip
+
+# 依存
 node_modules/
-.env
+
+# OS / エディタ
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
+
+# ログ・キャッシュ
+*.log
+.cache/
+.tmp/
+
+# その他
+*.bak
+*.swp
