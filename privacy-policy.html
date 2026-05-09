@@ -23,50 +23,51 @@
   <!-- 日本語 -->
   <div class="ja">
     <h1>プライバシーポリシー - Recording Pro</h1>
-    <p>最終更新日: 2026年4月22日</p>
+    <p>最終更新日: 2026年5月9日</p>
 
     <h2>概要</h2>
     <p>Recording Proは、画面録画・カメラ録画をGoogle Driveに保存し、AIで分析するChrome拡張機能です。本ポリシーでは、本拡張機能がどのようにデータを取り扱うかを説明します。</p>
 
     <h2>収集するデータ</h2>
-    <p>本拡張機能は、ユーザーの個人情報を収集・送信しません。すべてのデータはユーザーのブラウザ内またはユーザーが明示的に設定したサービスにのみ保存されます。</p>
+    <p>本拡張機能は、ユーザーの個人情報を当社サーバーに収集・送信しません。当社はバックエンドサーバーを運用しておらず、すべてのデータはユーザーのブラウザ内、またはユーザーが明示的に設定した外部サービス（Google Drive、OpenAI）にのみ送信・保存されます。</p>
 
     <h2>ローカルに保存されるデータ</h2>
     <ul>
-      <li>設定情報（Google DriveフォルダID、AIプロバイダー設定、担当者リスト）</li>
-      <li>ライセンスキー - ブラウザのローカルストレージにのみ保存</li>
+      <li>設定情報（Google DriveフォルダID、AI分析設定、担当者リスト）</li>
+      <li>OpenAI APIキー - ブラウザのローカルストレージ（chrome.storage.local）にのみ保存され、Google や当社などの第三者サーバーへは送信されません</li>
       <li>録画データ - 一時的にブラウザのキャッシュに保存され、保存/破棄後に削除</li>
     </ul>
 
     <h2>外部サービスとの連携</h2>
     <h3>Google Drive</h3>
     <ul>
-      <li>ユーザーがDrive連携を有効にした場合のみ使用（Light以上の有料プラン）</li>
+      <li>ユーザーがDrive連携を有効にした場合のみ使用</li>
       <li>OAuth 2.0認証でユーザーのGoogleアカウントに接続</li>
       <li>スコープ: <code>drive.file</code>（本拡張機能が作成したファイルのみアクセス可能）</li>
       <li>録画ファイルおよびAI分析結果をユーザー指定のフォルダにアップロード</li>
     </ul>
 
-    <h3>AI分析（サーバー経由）</h3>
+    <h3>OpenAI（ユーザー登録APIキーで直接呼び出し）</h3>
     <ul>
-      <li>Light以上の有料プランでは、当社サーバーを経由してAI機能を提供します（APIキーの用意は不要）</li>
-      <li>音声データをサーバーに送信し、文字起こしおよび分析（議事録・フィードバック）を実行</li>
-      <li>送信された音声データ・文字起こし結果は処理完了後にサーバーから削除されます</li>
-      <li>AIプロバイダー（OpenAI、Anthropic等）への送信は当社サーバーから行われます</li>
+      <li>AI機能（文字起こし・議事録生成・フィードバック分析）を有効にし、ユーザー自身のOpenAI APIキーを設定画面に入力した場合のみ使用</li>
+      <li>音声データはお使いのブラウザから <code>https://api.openai.com</code> へ直接送信されます（当社サーバーを経由しません）</li>
+      <li>使用するAPI: Whisper（文字起こし）、Chat Completions（議事録・分析）</li>
+      <li>送信データの取り扱いはOpenAIのAPIデータポリシーに従います</li>
+      <li>OpenAI APIの利用料金はOpenAIからユーザーへ直接請求されます</li>
     </ul>
 
     <h2>権限の使用目的</h2>
     <ul>
-      <li><strong>storage</strong>: 設定とAPIキーの保存</li>
+      <li><strong>storage</strong>: 設定とOpenAI APIキーのローカル保存</li>
       <li><strong>identity</strong>: Google OAuth2認証</li>
       <li><strong>offscreen</strong>: バックグラウンドでの録画処理</li>
-      <li><strong>downloads</strong>: 録画ファイルのローカルダウンロード</li>
       <li><strong>notifications</strong>: 録画の開始・停止・エラー通知</li>
-      <li><strong>alarms</strong>: 録画制限（Free 25分 / Light 40分 / Basic 60分 / Heavy 120分）のタイマー</li>
+      <li><strong>alarms</strong>: 録画自動停止タイマー（120分、10分前事前通知）</li>
+      <li><strong>host_permissions</strong>: Google API（Drive）、OpenAI API（Whisper / Chat Completions）への接続</li>
     </ul>
 
     <h2>データの共有</h2>
-    <p>本拡張機能は、上記の外部サービス以外にデータを送信しません。第三者へのデータ販売・共有は一切行いません。</p>
+    <p>本拡張機能は、上記の外部サービス（Google Drive、OpenAI）以外にデータを送信しません。当社はバックエンドサーバーを運用しておらず、第三者へのデータ販売・共有も一切行いません。</p>
 
     <h2>お問い合わせ</h2>
     <p>本ポリシーに関するお問い合わせは、Chrome Web Storeのサポートページからご連絡ください。</p>
@@ -75,50 +76,51 @@
   <!-- English -->
   <div class="en">
     <h1>Privacy Policy - Recording Pro</h1>
-    <p>Last updated: April 22, 2026</p>
+    <p>Last updated: May 9, 2026</p>
 
     <h2>Overview</h2>
     <p>Recording Pro is a Chrome extension that records your screen and camera, saves recordings to Google Drive, and analyzes them with AI. This policy explains how the extension handles your data.</p>
 
     <h2>Data Collection</h2>
-    <p>This extension does not collect or transmit any personal information. All data is stored only within your browser or in services you explicitly configure.</p>
+    <p>This extension does not collect or send any personal information to our servers. We do not operate any backend server. All data is stored only within your browser, or sent only to services you explicitly configure (Google Drive, OpenAI).</p>
 
     <h2>Data Stored Locally</h2>
     <ul>
-      <li>Settings (Google Drive folder ID, AI provider preferences, staff list)</li>
-      <li>License key - stored only in browser local storage</li>
+      <li>Settings (Google Drive folder ID, AI analysis settings, staff list)</li>
+      <li>OpenAI API key - stored only in browser local storage (chrome.storage.local) and never sent to Google, our team, or any third-party server</li>
       <li>Recording data - temporarily cached in the browser and deleted after save/discard</li>
     </ul>
 
     <h2>External Service Integrations</h2>
     <h3>Google Drive</h3>
     <ul>
-      <li>Used only when the user enables Drive integration (Light plan and above)</li>
+      <li>Used only when the user enables Drive integration</li>
       <li>Connects to the user's Google account via OAuth 2.0</li>
       <li>Scope: <code>drive.file</code> (can only access files created by this extension)</li>
       <li>Uploads recording files and AI analysis results to a user-specified folder</li>
     </ul>
 
-    <h3>AI Analysis (Server-Proxied)</h3>
+    <h3>OpenAI (Direct calls with the user's API key)</h3>
     <ul>
-      <li>For Light plan and above, AI features are provided through our server (no API key required)</li>
-      <li>Audio data is sent to our server for transcription and analysis (meeting minutes / feedback)</li>
-      <li>Audio data and transcription results are deleted from our server after processing</li>
-      <li>Requests to AI providers (OpenAI, Anthropic, etc.) are made from our server</li>
+      <li>Used only when the user enables AI features and enters their own OpenAI API key in settings</li>
+      <li>Audio data is sent from your browser directly to <code>https://api.openai.com</code> and does not pass through any server we operate</li>
+      <li>APIs used: Whisper (transcription), Chat Completions (minutes / feedback analysis)</li>
+      <li>Data handling follows OpenAI's API data usage policy</li>
+      <li>OpenAI API usage fees are billed by OpenAI directly to the user</li>
     </ul>
 
     <h2>Permission Usage</h2>
     <ul>
-      <li><strong>storage</strong>: Save settings and API keys</li>
+      <li><strong>storage</strong>: Save settings and OpenAI API key locally</li>
       <li><strong>identity</strong>: Google OAuth2 authentication</li>
       <li><strong>offscreen</strong>: Background recording processing</li>
-      <li><strong>downloads</strong>: Local download of recordings</li>
       <li><strong>notifications</strong>: Recording start/stop/error alerts</li>
-      <li><strong>alarms</strong>: Recording limit timer (Free 25 min / Light 40 min / Basic 60 min / Heavy 120 min)</li>
+      <li><strong>alarms</strong>: Recording auto-stop timer (120 minutes, with a 10-minute pre-warning)</li>
+      <li><strong>host_permissions</strong>: Connectivity to Google APIs (Drive) and OpenAI APIs (Whisper / Chat Completions)</li>
     </ul>
 
     <h2>Data Sharing</h2>
-    <p>This extension does not send data to any services other than those listed above. We do not sell or share your data with third parties.</p>
+    <p>This extension does not send data to any services other than those listed above (Google Drive, OpenAI). We do not operate any backend server, and we do not sell or share your data with third parties.</p>
 
     <h2>Contact</h2>
     <p>For questions about this policy, please contact us through the Chrome Web Store support page.</p>
