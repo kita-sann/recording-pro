@@ -1,6 +1,3 @@
-import { uploadToDrive } from '../lib/drive-uploader.js';
-import { analyzeRecording } from '../lib/ai-analyzer.js';
-
 const MAX_RECORDING_MINUTES = 120;
 const WARNING_BEFORE_AUTO_STOP_MINUTES = 10;
 
@@ -32,7 +29,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 let isRecording = false;
 let recordingStartTime = null;
 let pendingRecording = null;
-let downloadResolve = null;
 let currentStaffFolderId = null;
 let autoStopTriggered = false;
 
@@ -97,13 +93,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       return false;
 
-    case 'download-result':
-      if (downloadResolve) {
-        downloadResolve(message.success);
-        downloadResolve = null;
-      }
-      return false;
-
     case 'get-status':
       sendResponse({
         isRecording,
@@ -142,6 +131,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       caches.delete('recording-pro-temp');
       sendResponse({ success: true });
       return false;
+
+    case '__offscreen_event__':
+      // offscreen からの進捗・完了・エラー通知を popup に中継し、
+      // popup 不在時は notifyPopup 内で chrome.notifications にフォールバックする
+      if (message.event) notifyPopup(message.event);
+      return false;
+
+    case 'refresh-token':
+      refreshDriveToken(message.oldToken)
+        .then(token => sendResponse({ accessToken: token }))
+        .catch(err => sendResponse({ error: err.message }));
+      return true; // async response
 
     default:
       return false;
@@ -235,104 +236,87 @@ async function handleRecordingComplete(size) {
 }
 
 async function processRecording(filename, size, staffFolderId, outputOptions = {}) {
-  // ローカルダウンロード（offscreenドキュメント経由でBlob URL使用）
-  try {
-    await ensureOffscreenDocument();
-    const downloadOk = await new Promise((resolve) => {
-      downloadResolve = resolve;
-      chrome.runtime.sendMessage({ type: 'download-recording', filename }).catch(() => {});
-      setTimeout(() => { if (downloadResolve) { downloadResolve(false); downloadResolve = null; } }, 10000);
-    });
-    if (!downloadOk) {
-      notifyPopup({ type: 'error', message: '録画データの取得に失敗しました' });
-      return;
-    }
-    notifyPopup({ type: 'recording-saved', filename, size });
-  } catch (error) {
-    notifyPopup({ type: 'error', message: `ダウンロードエラー: ${error.message}` });
-    return;
-  }
-
   const settings = await chrome.storage.local.get([
     'driveFolderId', 'driveEnabled', 'aiEnabled', 'openaiApiKey'
   ]);
-
   const targetFolderId = staffFolderId || settings.driveFolderId;
 
-  if (settings.driveEnabled && targetFolderId) {
+  // Drive 無効: ローカルダウンロードのみ（offscreen 側で実行）
+  if (!settings.driveEnabled || !targetFolderId) {
     try {
-      const cache = await caches.open('recording-pro-temp');
-      const response = await cache.match('https://recording-pro.local/latest');
-      if (!response) {
-        notifyPopup({ type: 'error', message: 'Drive: キャッシュからデータを取得できませんでした' });
-        return;
-      }
-      const blob = await response.blob();
-
-      notifyPopup({ type: 'upload-start', filename });
-
-      // Keep-alive: prevent SW termination during upload
-      const keepAliveInterval = setInterval(() => {
-        chrome.runtime.getPlatformInfo(() => {});
-      }, 20000);
-
-      let lastProgress = -1;
-      const onProgress = (percent) => {
-        if (percent !== lastProgress) {
-          lastProgress = percent;
-          notifyPopup({ type: 'upload-progress', filename, percent });
-        }
-      };
-
-      let fileId;
-      try {
-        fileId = await uploadToDrive(blob, filename, targetFolderId, onProgress);
-      } finally {
-        clearInterval(keepAliveInterval);
-      }
-      notifyPopup({ type: 'upload-complete', filename, fileId });
-
-      const wantTranscribe = outputOptions.transcription || outputOptions.aiAnalysis;
-      const wantAnalysis = outputOptions.aiAnalysis;
-
-      if (settings.aiEnabled && wantTranscribe) {
-        if (!settings.openaiApiKey) {
-          notifyPopup({ type: 'log', message: 'AI解析スキップ: OpenAI APIキー未設定' });
-        } else {
-          // Keep-alive: prevent SW termination during AI analysis
-          const aiKeepAliveInterval = setInterval(() => {
-            chrome.runtime.getPlatformInfo(() => {});
-          }, 20000);
-          try {
-            notifyPopup({ type: 'analysis-start', filename });
-            const result = await analyzeRecording(blob, settings.openaiApiKey, {
-              transcription: wantTranscribe,
-              aiAnalysis: wantAnalysis,
-              modeMinutes: outputOptions.modeMinutes,
-              modeFeedback: outputOptions.modeFeedback
-            });
-            if (result) {
-              const suffix = wantAnalysis ? '-analysis.txt' : '-transcript.txt';
-              const resultFilename = `${filename.replace('.webm', '')}${suffix}`;
-              const resultBlob = new Blob([result], { type: 'text/plain' });
-              await uploadToDrive(resultBlob, resultFilename, targetFolderId);
-              notifyPopup({ type: 'analysis-complete', filename, analysis: result });
-            }
-          } catch (aiError) {
-            notifyPopup({ type: 'error', message: `AI分析エラー: ${aiError.message}` });
-          } finally {
-            clearInterval(aiKeepAliveInterval);
-          }
-        }
-      }
-
-      await caches.delete('recording-pro-temp');
+      await ensureOffscreenDocument();
+      chrome.runtime.sendMessage({ type: 'download-recording', filename }).catch(() => {});
+      notifyPopup({ type: 'recording-saved', filename, size });
     } catch (error) {
-      notifyPopup({ type: 'error', message: `アップロードエラー: ${error.message}` });
+      notifyPopup({ type: 'error', message: `ダウンロードエラー: ${error.message}` });
+    } finally {
+      setTimeout(() => { caches.delete('recording-pro-temp').catch(() => {}); }, 5000);
     }
-  } else {
-    await caches.delete('recording-pro-temp');
+    return;
   }
+
+  // OAuth トークン取得（chrome.identity は SW context でのみ動作）
+  let accessToken;
+  try {
+    accessToken = await getDriveAuthToken();
+  } catch (e) {
+    notifyPopup({ type: 'error', message: `Drive 認証エラー: ${e.message}` });
+    return;
+  }
+
+  // offscreen に Drive UL + AI 分析を委譲（offscreen は SW の 30s サスペンド対象外）
+  try {
+    await ensureOffscreenDocument();
+    const resp = await chrome.runtime.sendMessage({
+      type: 'process-recording',
+      params: {
+        filename,
+        folderId: targetFolderId,
+        accessToken,
+        openaiApiKey: settings.aiEnabled ? settings.openaiApiKey : null,
+        outputOptions: {
+          transcription: outputOptions.transcription || false,
+          aiAnalysis: outputOptions.aiAnalysis || false,
+          modeMinutes: outputOptions.modeMinutes !== false,
+          modeFeedback: outputOptions.modeFeedback || false
+        }
+      }
+    });
+    if (!resp || !resp.accepted) {
+      notifyPopup({ type: 'error', message: `処理開始エラー: ${resp?.reason || '不明'}` });
+    }
+  } catch (e) {
+    notifyPopup({ type: 'error', message: `処理開始エラー: ${e.message}` });
+  }
+}
+
+function getDriveAuthToken() {
+  return new Promise((resolve, reject) => {
+    chrome.identity.getAuthToken({ interactive: true }, (token) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else {
+        resolve(token);
+      }
+    });
+  });
+}
+
+async function refreshDriveToken(oldToken) {
+  if (oldToken) {
+    await new Promise(resolve => {
+      chrome.identity.removeCachedAuthToken({ token: oldToken }, resolve);
+    });
+  }
+  return await new Promise((resolve, reject) => {
+    chrome.identity.getAuthToken({ interactive: false }, (token) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else {
+        resolve(token);
+      }
+    });
+  });
 }
 
 function updateIcon(recording) {

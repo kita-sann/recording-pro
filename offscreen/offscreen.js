@@ -441,6 +441,8 @@ async function requestTokenRefresh(oldToken) {
 }
 
 function notify(message) {
-  chrome.runtime.sendMessage(message).catch(() => {});
+  // popup の二重受信を避けるため、SW 専用イベントで包む。
+  // SW がアンラップして popup へ転送し、必要に応じて chrome.notifications にフォールバックする。
+  chrome.runtime.sendMessage({ type: '__offscreen_event__', event: message }).catch(() => {});
 }
 
