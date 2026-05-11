@@ -1,3 +1,6 @@
+import { uploadToDrive, DriveAuthError } from '../lib/drive-uploader.js';
+import { analyzeRecording } from '../lib/ai-analyzer.js';
+
 let mediaRecorder = null;
 let recordedChunks = [];
 let activeStreams = [];
@@ -8,6 +11,7 @@ let audioAnalyserCtx = null;
 let mixerCtx = null;
 let pipCanvas = null;
 let pipAnimationId = null;
+let processing = false;
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
@@ -25,6 +29,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'download-recording':
       downloadFromCache(message.filename);
       return false;
+    case 'process-recording':
+      if (processing) {
+        sendResponse({ accepted: false, reason: 'already-processing' });
+        return false;
+      }
+      processing = true;
+      handleProcessRecording(message.params)
+        .catch(err => {
+          notify({ type: 'error', message: `処理エラー: ${err.message}` });
+          notify({ type: 'process-complete', filename: message.params?.filename, success: false });
+        })
+        .finally(() => {
+          processing = false;
+        });
+      sendResponse({ accepted: true });
+      return false;
   }
 });
 
@@ -34,7 +54,7 @@ async function downloadFromCache(filename) {
     const response = await cache.match('https://recording-pro.local/latest');
     if (!response) {
       chrome.runtime.sendMessage({ type: 'download-result', success: false }).catch(() => {});
-      return;
+      return false;
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -44,8 +64,10 @@ async function downloadFromCache(filename) {
     a.click();
     URL.revokeObjectURL(url);
     chrome.runtime.sendMessage({ type: 'download-result', success: true }).catch(() => {});
+    return true;
   } catch (_) {
     chrome.runtime.sendMessage({ type: 'download-result', success: false }).catch(() => {});
+    return false;
   }
 }
 
@@ -305,5 +327,120 @@ function stopRecording() {
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop(); // onstop内でaudioRecorderも停止される
   }
+}
+
+// ========================================
+// 録画後処理（Drive アップロード + AI 分析）
+// SW のサスペンド対象外である Offscreen で実行することで
+// 長時間のアップロードでも中断されない
+// ========================================
+
+async function handleProcessRecording(params) {
+  const { filename, folderId, accessToken: initialToken, openaiApiKey, outputOptions } = params;
+  let accessToken = initialToken;
+
+  // 動画 blob をキャッシュから取得
+  const cache = await caches.open('recording-pro-temp');
+  const videoResp = await cache.match('https://recording-pro.local/latest');
+  if (!videoResp) {
+    notify({ type: 'error', message: '録画データが見つかりません' });
+    notify({ type: 'process-complete', filename, success: false });
+    return;
+  }
+  const blob = await videoResp.blob();
+
+  // 1. ローカルダウンロードトリガー
+  const downloadOk = await downloadFromCache(filename);
+  if (!downloadOk) {
+    notify({ type: 'error', message: '録画データの取得に失敗しました' });
+    await caches.delete('recording-pro-temp');
+    notify({ type: 'process-complete', filename, success: false });
+    return;
+  }
+  notify({ type: 'recording-saved', filename, size: blob.size });
+
+  // 2. Drive アップロード
+  notify({ type: 'upload-start', filename });
+  let lastProgress = -1;
+  const onProgress = (percent) => {
+    if (percent !== lastProgress) {
+      lastProgress = percent;
+      notify({ type: 'upload-progress', filename, percent });
+    }
+  };
+
+  let videoFileId;
+  try {
+    videoFileId = await uploadWithAuthRetry(
+      blob, filename, folderId, accessToken, onProgress,
+      (newToken) => { accessToken = newToken; }
+    );
+  } catch (e) {
+    notify({ type: 'error', message: `アップロードエラー: ${e.message}` });
+    await caches.delete('recording-pro-temp');
+    notify({ type: 'process-complete', filename, success: false });
+    return;
+  }
+  notify({ type: 'upload-complete', filename, fileId: videoFileId });
+
+  // 3. AI 分析
+  const wantTranscribe = outputOptions.transcription || outputOptions.aiAnalysis;
+  const wantAnalysis = outputOptions.aiAnalysis;
+
+  if (wantTranscribe) {
+    if (!openaiApiKey) {
+      notify({ type: 'log', message: 'AI解析スキップ: OpenAI APIキー未設定' });
+    } else {
+      try {
+        notify({ type: 'analysis-start', filename });
+        const result = await analyzeRecording(blob, openaiApiKey, {
+          transcription: wantTranscribe,
+          aiAnalysis: wantAnalysis,
+          modeMinutes: outputOptions.modeMinutes,
+          modeFeedback: outputOptions.modeFeedback
+        });
+        if (result) {
+          const suffix = wantAnalysis ? '-analysis.txt' : '-transcript.txt';
+          const resultFilename = `${filename.replace('.webm', '')}${suffix}`;
+          const resultBlob = new Blob([result], { type: 'text/plain' });
+          await uploadWithAuthRetry(
+            resultBlob, resultFilename, folderId, accessToken, null,
+            (newToken) => { accessToken = newToken; }
+          );
+          notify({ type: 'analysis-complete', filename, analysis: result });
+        }
+      } catch (aiError) {
+        notify({ type: 'error', message: `AI分析エラー: ${aiError.message}` });
+      }
+    }
+  }
+
+  await caches.delete('recording-pro-temp');
+  notify({ type: 'process-complete', filename, success: true });
+}
+
+async function uploadWithAuthRetry(blob, filename, folderId, accessToken, onProgress, onTokenRefreshed) {
+  try {
+    return await uploadToDrive(blob, filename, folderId, accessToken, onProgress);
+  } catch (e) {
+    if (e instanceof DriveAuthError) {
+      const newToken = await requestTokenRefresh(accessToken);
+      onTokenRefreshed(newToken);
+      return await uploadToDrive(blob, filename, folderId, newToken, onProgress);
+    }
+    throw e;
+  }
+}
+
+async function requestTokenRefresh(oldToken) {
+  const resp = await chrome.runtime.sendMessage({ type: 'refresh-token', oldToken });
+  if (!resp || !resp.accessToken) {
+    throw new Error('トークン再取得に失敗しました');
+  }
+  return resp.accessToken;
+}
+
+function notify(message) {
+  chrome.runtime.sendMessage(message).catch(() => {});
 }
 
