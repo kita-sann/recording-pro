@@ -273,7 +273,7 @@ async function startRecording(mode, includeAudio) {
       audioChunks = [];
     };
 
-    // 音声専用の録音（AI文字起こし用、64kbps — 60分で~28MB、ai-analyzer.jsで自動分割してWhisperに送信）
+    // 音声専用の録音（AI文字起こし用、32kbps — 106分で~25MB、Whisperの25MB上限内に収めて分割不要に）
     const audioTracks = combinedStream.getAudioTracks();
     if (audioTracks.length > 0) {
       // トラックをクローンしてメイン録画と干渉しないようにする
@@ -282,7 +282,7 @@ async function startRecording(mode, includeAudio) {
       audioChunks = [];
       audioRecorder = new MediaRecorder(audioStream, {
         mimeType: 'audio/webm;codecs=opus',
-        audioBitsPerSecond: 64000
+        audioBitsPerSecond: 32000
       });
       audioRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
@@ -411,6 +411,16 @@ async function handleProcessRecording(params) {
         }
       } catch (aiError) {
         notify({ type: 'error', message: `AI分析エラー: ${aiError.message}` });
+        // popup ログを見落としても Drive を見れば気付けるようエラーレポートを残す
+        try {
+          const report = buildErrorReport(filename, aiError);
+          const errFilename = `${filename.replace('.webm', '')}-error.txt`;
+          await uploadWithAuthRetry(
+            new Blob([report], { type: 'text/plain' }),
+            errFilename, folderId, accessToken, null,
+            (newToken) => { accessToken = newToken; }
+          );
+        } catch (_) { /* Drive UL も失敗したら諦める */ }
       }
     }
   }
@@ -438,6 +448,20 @@ async function requestTokenRefresh(oldToken) {
     throw new Error('トークン再取得に失敗しました');
   }
   return resp.accessToken;
+}
+
+function buildErrorReport(filename, error) {
+  return [
+    `Recording Pro: AI 分析エラーレポート`,
+    `動画: ${filename}`,
+    `発生時刻: ${new Date().toISOString()}`,
+    ``,
+    `エラー詳細:`,
+    `${error.name || 'Error'}: ${error.message}`,
+    ``,
+    `スタック:`,
+    error.stack || '(unavailable)'
+  ].join('\n');
 }
 
 function notify(message) {
