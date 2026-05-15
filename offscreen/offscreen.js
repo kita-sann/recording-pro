@@ -398,14 +398,16 @@ async function handleProcessRecording(params) {
           aiAnalysis: wantAnalysis,
           modeMinutes: outputOptions.modeMinutes,
           modeFeedback: outputOptions.modeFeedback
-        });
+        }, filename);
         if (result) {
-          const suffix = wantAnalysis ? '-analysis.txt' : '-transcript.txt';
+          // Drive 側で Google Docs に自動変換させるため、拡張子なし + text/html で送信
+          const suffix = wantAnalysis ? '-議事録' : '-文字起こし';
           const resultFilename = `${filename.replace('.webm', '')}${suffix}`;
-          const resultBlob = new Blob([result], { type: 'text/plain' });
+          const resultBlob = new Blob([result], { type: 'text/html;charset=utf-8' });
           await uploadWithAuthRetry(
             resultBlob, resultFilename, folderId, accessToken, null,
-            (newToken) => { accessToken = newToken; }
+            (newToken) => { accessToken = newToken; },
+            { convertToDocs: true }
           );
           notify({ type: 'analysis-complete', filename, analysis: result });
         }
@@ -429,14 +431,14 @@ async function handleProcessRecording(params) {
   notify({ type: 'process-complete', filename, success: true });
 }
 
-async function uploadWithAuthRetry(blob, filename, folderId, accessToken, onProgress, onTokenRefreshed) {
+async function uploadWithAuthRetry(blob, filename, folderId, accessToken, onProgress, onTokenRefreshed, options = {}) {
   try {
-    return await uploadToDrive(blob, filename, folderId, accessToken, onProgress);
+    return await uploadToDrive(blob, filename, folderId, accessToken, onProgress, options);
   } catch (e) {
     if (e instanceof DriveAuthError) {
       const newToken = await requestTokenRefresh(accessToken);
       onTokenRefreshed(newToken);
-      return await uploadToDrive(blob, filename, folderId, newToken, onProgress);
+      return await uploadToDrive(blob, filename, folderId, newToken, onProgress, options);
     }
     throw e;
   }
